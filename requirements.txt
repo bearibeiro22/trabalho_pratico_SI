@@ -1,0 +1,4 @@
+"""as bibliotecas a instalar"""
+spade==4.2.1
+pytest
+matplotlib
