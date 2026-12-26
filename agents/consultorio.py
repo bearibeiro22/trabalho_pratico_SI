@@ -6,8 +6,6 @@ TODO B3: tratar REFUSE de um exame: exame alternativo, esperar ou transferir.
 TODO B4: tratar FALTA_MEDICO: reduzir `medicos` durante a ausência.
 TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
          e ceder/receber o médico após ACCEPT.
-TODO B8: avisar o doente quando vai para exame, com INFORM/EXAME e dados {"exame": ...}.
-         Onde: em Consultar.run, dentro do `if exame:`. (A pessoa A precisa disto para a A1.)
 """
 
 from spade.agent import Agent
@@ -90,6 +88,7 @@ class AgenteConsultorio(Agent):
             exame = exame_necessario(f)
             if exame:
                 ag.em_exame[f.id] = f
+                await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.EXAME, {"exame": exame.value}, f.id))
                 dados = {"doente": f.id, "exame": exame.value, "cor": f.cor}
                 await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, dados, f.id))
             else:
