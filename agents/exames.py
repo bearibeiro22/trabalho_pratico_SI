@@ -1,11 +1,10 @@
 """ Responsável: PESSOA B
 
 Já faz: aceita pedidos, uma fila prioritária por sala, devolve o resultado.
-TODO B7: enviar INFORM/ESTADO ao Gestor (como faz o Consultório).
 """
 
 from spade.agent import Agent
-from spade.behaviour import CyclicBehaviour, OneShotBehaviour
+from spade.behaviour import CyclicBehaviour, OneShotBehaviour, PeriodicBehaviour
 
 from common import config
 from common.mensagens import Perf, Tipo, criar, ler
@@ -22,6 +21,7 @@ class AgenteExames(Agent):
 
     async def setup(self):
         self.add_behaviour(self.Receber())
+        self.add_behaviour(self.EnviarEstado(period=config.T_ENTRE_ESTADOS * config.SEGUNDOS_POR_MINUTO))
 
     def iniciar_proximo(self, exame: Exame):
         if self.filas[exame] and not self.ocupada[exame]:
@@ -66,6 +66,15 @@ class AgenteExames(Agent):
             await config.esperar(self.duracao)
             self.agent.avariadas.discard(self.exame)
             registar("exames", "reparado", detalhe=self.exame.value)
+    class EnviarEstado(PeriodicBehaviour):
+        async def run(self):
+            ag = self.agent
+            salas = {
+                e.value: {"fila": len(ag.filas[e]), "ocupada": ag.ocupada[e], "avariada": e in ag.avariadas}
+                for e in Exame
+            }
+            dados = {"origem": "exames", "salas": salas}
+            await self.send(criar(config.GESTOR, Perf.INFORM, Tipo.ESTADO, dados))
     class Realizar(OneShotBehaviour):
         def __init__(self, exame: Exame, pedido: dict):
             super().__init__()
