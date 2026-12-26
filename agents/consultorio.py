@@ -1,7 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: fila por (cor, hora de chegada), consulta, pedido de exame, alta.
-TODO B2: tratar ATUALIZAR_PRIORIDADE (reordenar a fila) e DESISTENCIA (remover da fila).
 TODO B3: tratar REFUSE de um exame: exame alternativo, esperar ou transferir.
 TODO B4: tratar FALTA_MEDICO: reduzir `medicos` durante a ausência.
 TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
@@ -64,6 +63,14 @@ class AgenteConsultorio(Agent):
             if tipo == Tipo.ENTRADA_FILA:
                 ag.fila.append(FichaDoente.de_dict(dados))
                 ag.chamar_proximo()
+            elif tipo == Tipo.ATUALIZAR_PRIORIDADE:
+                for f in ag.fila + list(ag.em_exame.values()):
+                    if f.id == dados["doente"]:
+                        f.cor = Cor(dados["cor"])
+                        registar(ag.nome, "prioridade_atualizada", f.id, f.cor.name)
+            elif tipo == Tipo.DESISTENCIA:
+                ag.fila = [f for f in ag.fila if f.id != dados["doente"]]
+                registar(ag.nome, "desistencia_removida", dados["doente"])
             elif tipo == Tipo.EXAME and perf == Perf.INFORM:
                 f = ag.em_exame.pop(dados["doente"])
                 f.exames_feitos.append(Exame(dados["exame"]))
