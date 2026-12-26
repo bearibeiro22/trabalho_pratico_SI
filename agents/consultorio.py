@@ -8,9 +8,6 @@ TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
          e ceder/receber o médico após ACCEPT.
 TODO B8: avisar o doente quando vai para exame, com INFORM/EXAME e dados {"exame": ...}.
          Onde: em Consultar.run, dentro do `if exame:`. (A pessoa A precisa disto para a A1.)
-TODO B9: registar o fim da consulta: registar(ag.nome, "consulta_fim", f.id).
-         Onde: em Consultar.run, logo a seguir ao `await config.esperar(...)`.
-         (A pessoa A precisa disto para a A8.)
 """
 
 from spade.agent import Agent
@@ -89,6 +86,7 @@ class AgenteConsultorio(Agent):
             registar(ag.nome, "chamada", f.id, f.cor.name)
             await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.CHAMADA, {}, f.id))
             await config.esperar(config.T_DESLOCACAO + config.T_CONSULTA)
+            registar(ag.nome, "consulta_fim", f.id)
             exame = exame_necessario(f)
             if exame:
                 ag.em_exame[f.id] = f
