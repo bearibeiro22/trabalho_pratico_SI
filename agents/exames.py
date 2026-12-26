@@ -1,8 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: aceita pedidos, uma fila prioritária por sala, devolve o resultado.
-TODO B6: tratar AVARIA: a sala fica indisponível durante `duracao` minutos,
-         novos pedidos recebem REFUSE e decide-se o que fazer aos que já esperavam.
 TODO B7: enviar INFORM/ESTADO ao Gestor (como faz o Consultório).
 """
 
@@ -20,6 +18,7 @@ class AgenteExames(Agent):
         super().__init__(config.EXAMES, config.PASSWORD)
         self.filas: dict[Exame, list[dict]] = {e: [] for e in Exame}
         self.ocupada: dict[Exame, bool] = {e: False for e in Exame}
+        self.avariadas: set[Exame] = set()
 
     async def setup(self):
         self.add_behaviour(self.Receber())
@@ -37,7 +36,18 @@ class AgenteExames(Agent):
             if not msg:
                 return
             perf, tipo, dados = ler(msg)
-            if tipo == Tipo.EXAME and perf == Perf.REQUEST:
+            if tipo == Tipo.AVARIA:
+                ag = self.agent
+                exame = Exame(dados["exame"])
+                ag.avariadas.add(exame)
+                registar("exames", "avaria", detalhe=exame.value)
+                for pedido in ag.filas[exame]:
+                    await self.send(criar(pedido["medico"], Perf.REFUSE, Tipo.EXAME, pedido, pedido["doente"]))
+                ag.filas[exame] = []
+                ag.add_behaviour(ag.Reparar(exame, dados["duracao"]))
+            elif tipo == Tipo.EXAME and perf == Perf.REQUEST and Exame(dados["exame"]) in self.agent.avariadas:
+                await self.send(criar(str(msg.sender.bare), Perf.REFUSE, Tipo.EXAME, dados, msg.thread))
+            elif tipo == Tipo.EXAME and perf == Perf.REQUEST:
                 exame = Exame(dados["exame"])
                 medico = str(msg.sender.bare)
                 await self.send(criar(medico, Perf.AGREE, Tipo.EXAME, dados, msg.thread))
@@ -47,6 +57,15 @@ class AgenteExames(Agent):
             else:
                 registar("exames", "por_implementar", detalhe=f"{perf.value}/{tipo.value}")
 
+    class Reparar(OneShotBehaviour):
+        def __init__(self, exame: Exame, duracao: float):
+            super().__init__()
+            self.exame, self.duracao = exame, duracao
+
+        async def run(self):
+            await config.esperar(self.duracao)
+            self.agent.avariadas.discard(self.exame)
+            registar("exames", "reparado", detalhe=self.exame.value)
     class Realizar(OneShotBehaviour):
         def __init__(self, exame: Exame, pedido: dict):
             super().__init__()
