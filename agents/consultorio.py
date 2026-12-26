@@ -1,7 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: fila por (cor, hora de chegada), consulta, pedido de exame, alta.
-TODO B3: tratar REFUSE de um exame: exame alternativo, esperar ou transferir.
 TODO B4: tratar FALTA_MEDICO: reduzir `medicos` durante a ausência.
 TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
          e ceder/receber o médico após ACCEPT.
@@ -29,6 +28,8 @@ def exame_necessario(f: FichaDoente) -> Exame | None:
     if f.exames_feitos or f.cor >= Cor.VERDE:
         return None
     return EXAME_POR_SINTOMA.get(f.sintoma)
+
+EXAME_ALTERNATIVO = {Exame.TAC: Exame.RAIO_X, Exame.RAIO_X: Exame.TAC}
 
 class AgenteConsultorio(Agent):
     def __init__(self, especialidade: Especialidade):
@@ -76,6 +77,19 @@ class AgenteConsultorio(Agent):
                 f.exames_feitos.append(Exame(dados["exame"]))
                 ag.fila.append(f)  # volta à fila, com a hora de chegada original
                 ag.chamar_proximo()
+            elif tipo == Tipo.EXAME and perf == Perf.REFUSE:
+                f = ag.em_exame[dados["doente"]]
+                registar(ag.nome, "exame_recusado", f.id, dados["exame"])
+                alternativo = EXAME_ALTERNATIVO.get(Exame(dados["exame"]))
+                if alternativo and not dados.get("alternativa"):
+                    dados.update(exame=alternativo.value, alternativa=True)
+                    await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, dados, f.id))
+                elif f.cor <= Cor.LARANJA:
+                    del ag.em_exame[f.id]
+                    registar(ag.nome, "transferido", f.id)
+                    await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.REENCAMINHADO, {}, f.id))
+                else:
+                    ag.add_behaviour(ag.PedirMaisTarde(dados))
             elif tipo == Tipo.EXAME and perf == Perf.AGREE:
                 pass
             else:
@@ -104,6 +118,14 @@ class AgenteConsultorio(Agent):
             ag.ocupados -= 1
             ag.chamar_proximo()
 
+    class PedirMaisTarde(OneShotBehaviour):
+        def __init__(self, dados: dict):
+            super().__init__()
+            self.dados = dados
+
+        async def run(self):
+            await config.esperar(15)
+            await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, self.dados, self.dados["doente"]))
     class EnviarEstado(PeriodicBehaviour):
         async def run(self):
             ag = self.agent
