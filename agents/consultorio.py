@@ -1,7 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: fila por (cor, hora de chegada), consulta, pedido de exame, alta.
-TODO B1: decidir que exame pedir em função do sintoma (agora é uma regra provisória).
 TODO B2: tratar ATUALIZAR_PRIORIDADE (reordenar a fila) e DESISTENCIA (remover da fila).
 TODO B3: tratar REFUSE de um exame: exame alternativo, esperar ou transferir.
 TODO B4: tratar FALTA_MEDICO: reduzir `medicos` durante a ausência.
@@ -23,13 +22,19 @@ from common.modelos import Cor, Especialidade, Exame, FichaDoente
 from common.registo import registar
 
 
+EXAME_POR_SINTOMA = {
+    "trauma": Exame.RAIO_X,
+    "tosse": Exame.RAIO_X,
+    "dor_toracica": Exame.TAC,
+    "febre": Exame.ANALISES,
+    "dor_abdominal": Exame.ANALISES,
+}
+
+
 def exame_necessario(f: FichaDoente) -> Exame | None:
-    """Regra PROVISÓRIA."""
     if f.exames_feitos or f.cor >= Cor.VERDE:
         return None
-    por_sintoma = {"trauma": Exame.RAIO_X, "dor_toracica": Exame.TAC}
-    return por_sintoma.get(f.sintoma, Exame.ANALISES)
-
+    return EXAME_POR_SINTOMA.get(f.sintoma)
 
 class AgenteConsultorio(Agent):
     def __init__(self, especialidade: Especialidade):
