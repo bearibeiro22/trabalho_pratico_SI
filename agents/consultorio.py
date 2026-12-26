@@ -1,7 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: fila por (cor, hora de chegada), consulta, pedido de exame, alta.
-TODO B4: tratar FALTA_MEDICO: reduzir `medicos` durante a ausência.
 TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
          e ceder/receber o médico após ACCEPT.
 """
@@ -72,6 +71,10 @@ class AgenteConsultorio(Agent):
             elif tipo == Tipo.DESISTENCIA:
                 ag.fila = [f for f in ag.fila if f.id != dados["doente"]]
                 registar(ag.nome, "desistencia_removida", dados["doente"])
+            elif tipo == Tipo.FALTA_MEDICO:
+                ag.medicos -= 1
+                registar(ag.nome, "falta_medico", detalhe=f"medicos={ag.medicos}")
+                ag.add_behaviour(ag.Regressar(dados["duracao"]))
             elif tipo == Tipo.EXAME and perf == Perf.INFORM:
                 f = ag.em_exame.pop(dados["doente"])
                 f.exames_feitos.append(Exame(dados["exame"]))
@@ -126,6 +129,17 @@ class AgenteConsultorio(Agent):
         async def run(self):
             await config.esperar(15)
             await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, self.dados, self.dados["doente"]))
+    class Regressar(OneShotBehaviour):
+        def __init__(self, duracao: float):
+            super().__init__()
+            self.duracao = duracao
+
+        async def run(self):
+            await config.esperar(self.duracao)
+            ag = self.agent
+            ag.medicos += 1
+            registar(ag.nome, "medico_regressou", detalhe=f"medicos={ag.medicos}")
+            ag.chamar_proximo()
     class EnviarEstado(PeriodicBehaviour):
         async def run(self):
             ag = self.agent
