@@ -129,6 +129,7 @@ class AgenteConsultorio(Agent):
 
         async def run(self):
             await config.esperar(15)
+            self.dados["cor"] = self.agent.em_exame[self.dados["doente"]].cor
             await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, self.dados, self.dados["doente"]))
     class Regressar(OneShotBehaviour):
         def __init__(self, duracao: float):
