@@ -1,16 +1,14 @@
-""" Responsável: PESSOA A
-TODO A2: PeriodicBehaviour que pode agravar os sinais vitais durante a espera
-         e envia REQUEST/RETRIAGEM à Triagem.
-TODO A3: desistir após espera excessiva (CANCEL/DESISTENCIA ao consultório).
-"""
-
+import random
 from spade.agent import Agent
-from spade.behaviour import FSMBehaviour, State
-
+from spade.behaviour import FSMBehaviour, PeriodicBehaviour, State
 from common import config
 from common.mensagens import Perf, Tipo, criar, ler
-from common.modelos import FichaDoente
+from common.modelos import Cor, FichaDoente, SinaisVitais
 from common.registo import registar
+
+# - percorre os estados chegada, espera, consulta, exame e saída (FSMBehaviour)
+# - PeriodicBehaviour que pode agravar os sinais vitais durante a espera e envia REQUEST/RETRIAGEM à Triagem
+# - desistir após espera excessiva (CANCEL/DESISTENCIA ao consultório)
 
 CHEGADA = "chegada"
 ESPERA = "espera"
@@ -18,7 +16,8 @@ CONSULTA = "consulta"
 EXAME = "exame"
 SAIDA = "saida"
 
-# - percorre os estados chegada, espera, consulta, exame e saída (FSMBehaviour)
+T_ENTRE_AGRAVAMENTOS = 10  # de quantos em quantos minutos o doente pode piorar
+PROB_AGRAVAMENTO = 0.016  # probabilidade de piorar em cada uma dessas vezes (32,8% em 4 horas)
 
 class AgenteDoente(Agent):
     def __init__(self, ficha: FichaDoente):
@@ -26,9 +25,11 @@ class AgenteDoente(Agent):
         self.ficha = ficha
         self.estado = CHEGADA
         self.motivo_saida = ""  # "alta" ou "reencaminhado"
+        self.rng = random.Random(str(ficha)) # sorteio próprio de cada doente
 
     async def setup(self):
         self.add_behaviour(self.criar_percurso())
+        self.add_behaviour(Agravamento(period=T_ENTRE_AGRAVAMENTOS * config.SEGUNDOS_POR_MINUTO))
 
     def criar_percurso(self) -> FSMBehaviour:
         """Os estados possíveis e as passagens permitidas entre eles."""
@@ -118,3 +119,27 @@ class Saida(EstadoDoente):
     async def run(self):
         registar("doente", f"saida_{self.agent.motivo_saida}", self.agent.ficha.id)
         await self.agent.stop()
+
+
+def agravar(sinais: SinaisVitais, rng: random.Random) -> None:
+    """Piora os sinais vitais, sem sair de valores possíveis."""
+    sinais.spo2 = max(70, sinais.spo2 - rng.randint(2, 6))
+    sinais.freq_cardiaca = min(180, sinais.freq_cardiaca + rng.randint(10, 25))
+    sinais.dor = min(10, sinais.dor + rng.randint(1, 3))
+
+
+class Agravamento(PeriodicBehaviour):
+    """Corre em paralelo com o percurso, mas só atua na sala de espera."""
+
+    async def run(self):
+        ag = self.agent
+        f = ag.ficha
+        # só piora quem está à espera, já foi triado e ainda pode subir de prioridade
+        if ag.estado != ESPERA or f.cor is None or f.cor == Cor.VERMELHO:
+            return
+        if ag.rng.random() >= PROB_AGRAVAMENTO:
+            return
+        agravar(f.sinais, ag.rng)
+        s = f.sinais
+        registar("doente", "agravamento", f.id, f"spo2={s.spo2} fc={s.freq_cardiaca} dor={s.dor}")
+        await self.send(criar(config.TRIAGEM, Perf.REQUEST, Tipo.RETRIAGEM, f.para_dict(), f.id))
