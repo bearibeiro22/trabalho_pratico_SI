@@ -19,6 +19,14 @@ SAIDA = "saida"
 T_ENTRE_AGRAVAMENTOS = 10  # de quantos em quantos minutos o doente pode piorar
 PROB_AGRAVAMENTO = 0.016  # probabilidade de piorar em cada uma dessas vezes (32,8% em 4 horas)
 
+def sortear_paciencia(rng: random.Random) -> float: # minutos que o doente aceita esperar
+    sorteio = rng.random()
+    if sorteio < 0.51: # 51%: até 2 horas
+        return 120
+    if sorteio < 0.68: # 17%: entre 2 e 8 horas
+        return rng.uniform(120, 480)
+    return float("inf") # 32%: nunca desiste
+
 class AgenteDoente(Agent):
     def __init__(self, ficha: FichaDoente):
         super().__init__(config.jid(ficha.id), config.PASSWORD)
@@ -26,11 +34,18 @@ class AgenteDoente(Agent):
         self.estado = CHEGADA
         self.motivo_saida = ""  # "alta" ou "reencaminhado"
         self.rng = random.Random(str(ficha)) # sorteio próprio de cada doente
+        self.paciencia = sortear_paciencia(self.rng)
 
     async def setup(self):
         self.add_behaviour(self.criar_percurso())
         self.add_behaviour(Agravamento(period=T_ENTRE_AGRAVAMENTOS * config.SEGUNDOS_POR_MINUTO))
 
+    def deve_desistir(self) -> bool:
+        f = self.ficha
+        if f.cor is None or f.cor <= Cor.LARANJA: # só não desiste quem não tem triagem feita ou doentes com pulseira vermelha ou laranja
+            return False
+        return config.agora() - f.hora_chegada > self.paciencia
+    
     def criar_percurso(self) -> FSMBehaviour:
         """Os estados possíveis e as passagens permitidas entre eles."""
         fsm = FSMBehaviour()
@@ -93,6 +108,12 @@ class Espera(EstadoDoente):
             self.ir_para(CONSULTA)
         elif tipo == Tipo.REENCAMINHADO:
             self.sair(tipo)
+        elif self.agent.deve_desistir():
+            f = self.agent.ficha
+            registar("doente", "desistencia", f.id, f.cor.name)
+            consultorio = config.CONSULTORIOS[f.especialidade]
+            await self.send(criar(consultorio, Perf.CANCEL, Tipo.DESISTENCIA, {"doente": f.id}, f.id))
+            self.sair(Tipo.DESISTENCIA)
 
 
 class Consulta(EstadoDoente):
