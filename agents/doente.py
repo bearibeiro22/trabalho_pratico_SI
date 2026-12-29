@@ -42,7 +42,7 @@ class AgenteDoente(Agent):
 
     def deve_desistir(self) -> bool:
         f = self.ficha
-        if f.cor is None or f.cor <= Cor.LARANJA: # só desiste quem não tem triagem feita ou doentes com pulseira vermelha ou laranja
+        if f.cor is None or f.cor <= Cor.LARANJA: # só não desiste quem não tem triagem feita ou doentes com pulseira vermelha ou laranja
             return False
         return config.agora() - f.hora_chegada > self.paciencia
     
