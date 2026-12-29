@@ -54,6 +54,11 @@ class AgenteExames(Agent):
                 pedido = {**dados, "medico": medico, "hora": config.agora()}
                 self.agent.filas[exame].append(pedido)
                 self.agent.iniciar_proximo(exame)
+            elif tipo == Tipo.ATUALIZAR_PRIORIDADE:
+                for fila in self.agent.filas.values():
+                    for pedido in fila:
+                        if pedido["doente"] == dados["doente"]:
+                            pedido["cor"] = dados["cor"]
             else:
                 registar("exames", "por_implementar", detalhe=f"{perf.value}/{tipo.value}")
 

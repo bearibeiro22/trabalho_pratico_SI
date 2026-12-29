@@ -68,6 +68,7 @@ class AgenteConsultorio(Agent):
                     if f.id == dados["doente"]:
                         f.cor = Cor(dados["cor"])
                         registar(ag.nome, "prioridade_atualizada", f.id, f.cor.name)
+                        await self.send(criar(config.EXAMES, Perf.INFORM, Tipo.ATUALIZAR_PRIORIDADE, dados, f.id))
             elif tipo == Tipo.DESISTENCIA:
                 ag.fila = [f for f in ag.fila if f.id != dados["doente"]]
                 registar(ag.nome, "desistencia_removida", dados["doente"])
