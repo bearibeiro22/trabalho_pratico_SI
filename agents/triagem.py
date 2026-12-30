@@ -26,23 +26,23 @@ def atribuir_cor(f: FichaDoente) -> Cor:
     s = f.sinais
     crianca = f.idade < 18
 
-    # VERMELHO: risco de vida (pressuposto nosso: oxigénio abaixo de 85%)
+    # vermelho = risco de vida
     if s.spo2 < 85:
         return Cor.VERMELHO
 
-    # LARANJA: oxigénio muito baixo, dor severa, dor no peito ou temperatura muito alta
+    # laranja = oxigénio muito baixo, dor severa, dor no peito ou temperatura muito alta
     if s.spo2 < 92 or s.dor >= 8 or f.sintoma == "dor_toracica":
         return Cor.LARANJA
     if s.temperatura >= 41 or (crianca and s.temperatura >= 38.5):
         return Cor.LARANJA
 
-    # AMARELO: oxigénio baixo, dor moderada, febre ou criança com o coração acelerado
+    # amarelo = oxigénio baixo, dor moderada, febre ou criança com elevada frequência cardíaca
     if s.spo2 < 95 or s.dor >= 5 or s.temperatura >= 38.5:
         return Cor.AMARELO
     if crianca and s.freq_cardiaca >= (160 if f.idade < 1 else 140):
         return Cor.AMARELO
 
-    # VERDE: dor ligeira recente ou temperatura um pouco alta
+    # verde = dor ligeira ou temperatura um pouco alta
     if s.dor >= 1 or s.temperatura >= 37.5:
         return Cor.VERDE
 
@@ -72,6 +72,8 @@ class AgenteTriagem(Agent):
             _, tipo, dados = ler(msg)
             if tipo == Tipo.TRIAGEM:
                 await self.triar(FichaDoente.de_dict(dados))
+            elif tipo == Tipo.RETRIAGEM:
+                await self.retriar(FichaDoente.de_dict(dados))
             else:
                 registar("triagem", "por_implementar", detalhe=tipo.value)
 
@@ -85,3 +87,17 @@ class AgenteTriagem(Agent):
             consultorio = config.CONSULTORIOS[f.especialidade]
             await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.TRIAGEM, f.para_dict(), f.id))
             await self.send(criar(consultorio, Perf.REQUEST, Tipo.ENTRADA_FILA, f.para_dict(), f.id))
+
+        async def retriar(self, f: FichaDoente):
+            await config.esperar(config.T_TRIAGEM)
+            cor_antiga = f.cor
+            f.cor = min(cor_antiga, atribuir_cor(f))  # a prioridade pode subir, mas nunca desce (o número menor é o mais urgente)
+            if f.cor == cor_antiga:
+                registar("triagem", "retriado_igual", f.id, f.cor.name)
+                return
+            f.senha = PREFIXO[f.cor] + f.senha[2:]  # mantém o número e muda as letras da cor
+            registar("triagem", "retriado", f.id, f"{cor_antiga.name} > {f.cor.name} {f.senha}")
+            consultorio = config.CONSULTORIOS[f.especialidade]
+            dados = {"doente": f.id, "cor": f.cor}
+            await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.TRIAGEM, f.para_dict(), f.id))
+            await self.send(criar(consultorio, Perf.REQUEST, Tipo.ATUALIZAR_PRIORIDADE, dados, f.id))

@@ -18,6 +18,7 @@ SAIDA = "saida"
 
 T_ENTRE_AGRAVAMENTOS = 10  # de quantos em quantos minutos o doente pode piorar
 PROB_AGRAVAMENTO = 0.016  # probabilidade de piorar em cada uma dessas vezes (32,8% em 4 horas)
+# PROB_AGRAVAMENTO = 0.1 # aumentar para ver mais casos de agravamento
 
 def sortear_paciencia(rng: random.Random) -> float: # minutos que o doente aceita esperar
     sorteio = rng.random()
