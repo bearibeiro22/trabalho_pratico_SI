@@ -60,7 +60,7 @@ Cada mensagem tem uma `performative` (a intenção), um `tipo` (o assunto) e dad
 | Consultório → Doente | inform | alta | | sim |
 | Consultório → Gestor | inform | estado | origem, medicos, ocupados, fila | sim |
 | Doente → Triagem | request | retriagem | ficha com novos sinais | A2, A5 |
-| Triagem → Consultório | request | atualizar_prioridade | ficha com nova cor | A5, B2 |
+| Triagem → Consultório | request | atualizar_prioridade | doente, cor | A5, B2 |
 | Doente → Consultório | cancel | desistencia | doente | A3, B2 |
 | Exames → Consultório | refuse | exame | doente, exame, motivo | B3, B6 |
 | Exames → Gestor | inform | estado | origem, salas, filas | B7, C1 |
