@@ -42,6 +42,25 @@ CENARIOS = {
             }
         ]
     ),
+    # TESTE da A6: apagar quando o Gestor já enviar a contingência
+    "teste_contingencia": Cenario(
+        n_doentes=30,
+        intervalo_medio=2,
+        incidentes=[
+            {
+                "minuto": 20,
+                "tipo": Tipo.CONTINGENCIA,
+                "para": config.TRIAGEM,
+                "dados": {"ativa": True, "cores": [4, 5], "motivo": "teste"},
+            },
+            {
+                "minuto": 80,
+                "tipo": Tipo.CONTINGENCIA,
+                "para": config.TRIAGEM,
+                "dados": {"ativa": False, "cores": [], "motivo": "teste"},
+            },
+        ],
+    ),
     "greve": Cenario(
         incidentes=[
             {
