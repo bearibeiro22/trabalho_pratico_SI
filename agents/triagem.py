@@ -8,7 +8,7 @@ from spade.agent import Agent
 from spade.behaviour import CyclicBehaviour
 
 from common import config
-from common.mensagens import Perf, Tipo, criar, ler
+from common.mensagens import Perf, Tipo, criar, filtro, ler
 from common.modelos import Cor, Especialidade, FichaDoente
 from common.registo import registar
 
@@ -55,14 +55,35 @@ def escolher_especialidade(f: FichaDoente) -> Especialidade:
         return Especialidade.ORTOPEDIA
     return Especialidade.MEDICINA_INTERNA
 
+DESTINO = {
+    Cor.VERDE: "cuidados_primarios",
+    Cor.AZUL: "teleconsulta",
+}
+
+def pode_reencaminhar(f: FichaDoente) -> bool:
+    if f.cor not in DESTINO:
+        return False
+    return 1 <= f.idade < 70 and f.sintoma not in ("trauma", "dor_toracica")
 
 class AgenteTriagem(Agent):
     def __init__(self):
         super().__init__(config.TRIAGEM, config.PASSWORD)
         self.contador = 0
+        self.cores_reencaminhar = []
 
     async def setup(self):
         self.add_behaviour(self.Receber())
+        self.add_behaviour(self.Contingencia(), filtro(Tipo.CONTINGENCIA))
+
+    class Contingencia(CyclicBehaviour):
+        async def run(self):
+            msg = await self.receive(timeout=1)
+            if not msg:
+                return
+            _, _, dados = ler(msg)
+            self.agent.cores_reencaminhar = dados["cores"] if dados["ativa"] else []
+            estado = "contingencia_ativa" if dados["ativa"] else "contingencia_fim"
+            registar("triagem", estado, detalhe=dados.get("motivo", ""))
 
     class Receber(CyclicBehaviour):
         async def run(self):
@@ -71,10 +92,10 @@ class AgenteTriagem(Agent):
                 return
             _, tipo, dados = ler(msg)
             if tipo == Tipo.TRIAGEM:
-                await self.triar(FichaDoente.de_dict(dados))
+                await self.triar(FichaDoente.de_dict(dados))  
             elif tipo == Tipo.RETRIAGEM:
                 await self.retriar(FichaDoente.de_dict(dados))
-            else:
+            elif tipo != Tipo.CONTINGENCIA:
                 registar("triagem", "por_implementar", detalhe=tipo.value)
 
         async def triar(self, f: FichaDoente):
@@ -84,6 +105,12 @@ class AgenteTriagem(Agent):
             self.agent.contador += 1
             f.senha = f"{PREFIXO[f.cor]}{self.agent.contador:03d}"
             registar("triagem", "triado", f.id, f"{f.cor.name} {f.senha} {f.especialidade.value}")
+            if f.cor in self.agent.cores_reencaminhar and pode_reencaminhar(f):
+                destino = DESTINO[f.cor]
+                registar("triagem", "reencaminhado", f.id, f"{f.cor.name} {destino}")
+                dados = {"destino": destino}
+                await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.REENCAMINHADO, dados, f.id))
+                return
             consultorio = config.CONSULTORIOS[f.especialidade]
             await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.TRIAGEM, f.para_dict(), f.id))
             await self.send(criar(consultorio, Perf.REQUEST, Tipo.ENTRADA_FILA, f.para_dict(), f.id))
