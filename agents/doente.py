@@ -1,3 +1,8 @@
+# - percorre os estados chegada, espera, consulta, exame e saída (FSMBehaviour)
+# - PeriodicBehaviour que pode agravar os sinais vitais durante a espera e envia REQUEST/RETRIAGEM à Triagem
+# - desistir após espera excessiva (CANCEL/DESISTENCIA ao consultório)
+
+
 import random
 from spade.agent import Agent
 from spade.behaviour import FSMBehaviour, PeriodicBehaviour, State
@@ -5,10 +10,6 @@ from common import config
 from common.mensagens import Perf, Tipo, criar, ler
 from common.modelos import Cor, FichaDoente, SinaisVitais
 from common.registo import registar
-
-# - percorre os estados chegada, espera, consulta, exame e saída (FSMBehaviour)
-# - PeriodicBehaviour que pode agravar os sinais vitais durante a espera e envia REQUEST/RETRIAGEM à Triagem
-# - desistir após espera excessiva (CANCEL/DESISTENCIA ao consultório)
 
 CHEGADA = "chegada"
 ESPERA = "espera"
