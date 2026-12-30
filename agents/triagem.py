@@ -1,11 +1,8 @@
-""" Responsável: PESSOA A
+# receber o doente, atribuir cor, senha e especialidade
+# substituir `atribuir_cor` por regras por sintoma
+# tratar RETRIAGEM: recalcular a cor e enviar REQUEST/ATUALIZAR_PRIORIDADE ao consultório
+# tratar CONTINGENCIA: enquanto ativa, responder REENCAMINHADO aos doentes das cores indicadas na mensagem
 
-Já faz: recebe o doente, atribui cor (regra provisória), senha e especialidade.
-TODO A4: substituir `atribuir_cor` por regras por sintoma, com fonte citada no relatório.
-TODO A5: tratar RETRIAGEM: recalcular a cor e enviar REQUEST/ATUALIZAR_PRIORIDADE ao consultório.
-TODO A6: tratar CONTINGENCIA: enquanto ativa, responder REENCAMINHADO aos
-         doentes das cores indicadas na mensagem.
-"""
 
 from spade.agent import Agent
 from spade.behaviour import CyclicBehaviour
@@ -24,20 +21,32 @@ PREFIXO = {
     Cor.AZUL: "AZ",
 }
 
-
 def atribuir_cor(f: FichaDoente) -> Cor:
-    """Regra PROVISÓRIA, com limiares inventados, só para o esqueleto correr."""
+    """Regras de Manchester adaptadas: testa da cor mais grave para a menos grave."""
     s = f.sinais
+    crianca = f.idade < 18
+
+    # VERMELHO: risco de vida (pressuposto nosso: oxigénio abaixo de 85%)
     if s.spo2 < 85:
         return Cor.VERMELHO
-    if s.spo2 < 92 or s.dor >= 8:
-        return Cor.LARANJA
-    if s.temperatura >= 39 or s.dor >= 5:
-        return Cor.AMARELO
-    if s.dor >= 2:
-        return Cor.VERDE
-    return Cor.AZUL
 
+    # LARANJA: oxigénio muito baixo, dor severa, dor no peito ou temperatura muito alta
+    if s.spo2 < 92 or s.dor >= 8 or f.sintoma == "dor_toracica":
+        return Cor.LARANJA
+    if s.temperatura >= 41 or (crianca and s.temperatura >= 38.5):
+        return Cor.LARANJA
+
+    # AMARELO: oxigénio baixo, dor moderada, febre ou criança com o coração acelerado
+    if s.spo2 < 95 or s.dor >= 5 or s.temperatura >= 38.5:
+        return Cor.AMARELO
+    if crianca and s.freq_cardiaca >= (160 if f.idade < 1 else 140):
+        return Cor.AMARELO
+
+    # VERDE: dor ligeira recente ou temperatura um pouco alta
+    if s.dor >= 1 or s.temperatura >= 37.5:
+        return Cor.VERDE
+
+    return Cor.AZUL
 
 def escolher_especialidade(f: FichaDoente) -> Especialidade:
     if f.idade < 18:
