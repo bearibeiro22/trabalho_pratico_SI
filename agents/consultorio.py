@@ -28,7 +28,9 @@ def exame_necessario(f: FichaDoente) -> Exame | None:
         return None
     return EXAME_POR_SINTOMA.get(f.sintoma)
 
+
 EXAME_ALTERNATIVO = {Exame.TAC: Exame.RAIO_X, Exame.RAIO_X: Exame.TAC}
+
 
 class AgenteConsultorio(Agent):
     def __init__(self, especialidade: Especialidade):
@@ -47,6 +49,7 @@ class AgenteConsultorio(Agent):
 
     def chamar_proximo(self):
         """Chamar sempre que entra alguém na fila ou um médico fica livre."""
+        self.fila.sort(key=lambda d: (d.cor, d.hora_chegada))
         while self.fila and self.ocupados < self.medicos:
             f = min(self.fila, key=lambda d: (d.cor, d.hora_chegada))
             self.fila.remove(f)
@@ -64,14 +67,24 @@ class AgenteConsultorio(Agent):
                 ag.fila.append(FichaDoente.de_dict(dados))
                 ag.chamar_proximo()
             elif perf == Perf.REQUEST and tipo == Tipo.ATUALIZAR_PRIORIDADE:
+                atualizou_fila = False
                 for f in ag.fila + list(ag.em_exame.values()):
                     if f.id == dados["doente"]:
                         f.cor = Cor(dados["cor"])
                         registar(ag.nome, "prioridade_atualizada", f.id, f.cor.name)
-                        await self.send(criar(config.EXAMES, Perf.INFORM, Tipo.ATUALIZAR_PRIORIDADE, dados, f.id))
+                        await self.send(
+                            criar(config.EXAMES, Perf.INFORM, Tipo.ATUALIZAR_PRIORIDADE, dados, f.id)
+                        )
+                        if f in ag.fila:
+                            atualizou_fila = True
+                if atualizou_fila:
+                    ag.fila.sort(key=lambda d: (d.cor, d.hora_chegada))
+                    ag.chamar_proximo()
             elif perf == Perf.CANCEL and tipo == Tipo.DESISTENCIA:
+                antes = len(ag.fila)
                 ag.fila = [f for f in ag.fila if f.id != dados["doente"]]
-                registar(ag.nome, "desistencia_removida", dados["doente"])
+                if len(ag.fila) != antes:
+                    registar(ag.nome, "desistencia_removida", dados["doente"])
             elif perf == Perf.INFORM and tipo == Tipo.FALTA_MEDICO:
                 ag.medicos -= 1
                 registar(ag.nome, "falta_medico", detalhe=f"medicos={ag.medicos}")
@@ -113,7 +126,9 @@ class AgenteConsultorio(Agent):
             exame = exame_necessario(f)
             if exame:
                 ag.em_exame[f.id] = f
-                await self.send(criar(config.jid(f.id), Perf.INFORM, Tipo.EXAME, {"exame": exame.value}, f.id))
+                await self.send(
+                    criar(config.jid(f.id), Perf.INFORM, Tipo.EXAME, {"exame": exame.value}, f.id)
+                )
                 dados = {"doente": f.id, "exame": exame.value, "cor": f.cor}
                 await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, dados, f.id))
             else:
@@ -130,7 +145,10 @@ class AgenteConsultorio(Agent):
         async def run(self):
             await config.esperar(15)
             self.dados["cor"] = self.agent.em_exame[self.dados["doente"]].cor
-            await self.send(criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, self.dados, self.dados["doente"]))
+            await self.send(
+                criar(config.EXAMES, Perf.REQUEST, Tipo.EXAME, self.dados, self.dados["doente"])
+            )
+
     class Regressar(OneShotBehaviour):
         def __init__(self, duracao: float):
             super().__init__()
@@ -142,6 +160,7 @@ class AgenteConsultorio(Agent):
             ag.medicos += 1
             registar(ag.nome, "medico_regressou", detalhe=f"medicos={ag.medicos}")
             ag.chamar_proximo()
+
     class EnviarEstado(PeriodicBehaviour):
         async def run(self):
             ag = self.agent
@@ -152,3 +171,4 @@ class AgenteConsultorio(Agent):
                 "fila": [{"cor": f.cor, "chegada": f.hora_chegada} for f in ag.fila],
             }
             await self.send(criar(config.GESTOR, Perf.INFORM, Tipo.ESTADO, dados))
+
