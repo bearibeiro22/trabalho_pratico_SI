@@ -8,8 +8,6 @@ Este esqueleto já corre do princípio ao fim: os doentes chegam, são triados, 
 
 ## Instalar e correr
 
-Python 3.11 a 3.14. O servidor XMPP vem com o SPADE e arranca sozinho.
-
 ```
 python -m venv .venv
 .venv\Scripts\activate            # Windows
@@ -23,6 +21,13 @@ python -m pytest
 ```
 
 Linhas `por_implementar` no output indicam mensagens que ainda ninguém trata.
+
+### Servidor XMPP
+
+O servidor é escolhido na variável `SERVIDOR`, em `common/config.py`:
+
+- **Com o Openfire:** pôr o domínio XMPP do Openfire desse computador, em minúsculas. O Openfire tem de estar aberto e permitir o registo automático de contas.
+- **Sem o Openfire:** pôr `"localhost"`. É usado o servidor incluído no SPADE, que arranca sozinho. O Openfire tem de estar fechado, porque ambos usam a porta 5222.
 
 ## Divisão do trabalho
 
