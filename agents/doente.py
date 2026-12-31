@@ -88,8 +88,11 @@ class EstadoDoente(State):
         msg = await self.receive(timeout=1)
         if not msg:
             return None, {}
-        _, tipo, dados = ler(msg)
-        return tipo, dados
+        perf, tipo, dados = ler(msg)
+        if perf == Perf.INFORM:
+            return tipo, dados
+        registar("doente", "nao_compreendida", self.agent.ficha.id, f"{perf.value}/{tipo.value}")
+        return None, {}
 
 
 class Chegada(EstadoDoente):

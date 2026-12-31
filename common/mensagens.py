@@ -1,11 +1,9 @@
 """mensagens.py: onde estão os tipos de mensagem que existem e as funções criar e ler"""
 
-import json
+import jsonpickle
 from enum import Enum
-
 from spade.message import Message
 from spade.template import Template
-
 
 class Perf(str, Enum):
     REQUEST = "request"  # peço-te que faças X
@@ -41,17 +39,16 @@ class Tipo(str, Enum):
 
 
 def criar(para: str, perf: Perf, tipo: Tipo, dados: dict, thread: str | None = None) -> Message:
-    msg = Message(to=para, body=json.dumps(dados), thread=thread)
+    msg = Message(to=para, body=jsonpickle.encode(dados), thread=thread)
     msg.set_metadata("performative", perf.value)
     msg.set_metadata("tipo", tipo.value)
     return msg
-
 
 def ler(msg: Message) -> tuple[Perf, Tipo, dict]:
     return (
         Perf(msg.get_metadata("performative")),
         Tipo(msg.get_metadata("tipo")),
-        json.loads(msg.body),
+        jsonpickle.decode(msg.body),
     )
 
 

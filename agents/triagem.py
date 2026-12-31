@@ -90,13 +90,13 @@ class AgenteTriagem(Agent):
             msg = await self.receive(timeout=1)
             if not msg:
                 return
-            _, tipo, dados = ler(msg)
-            if tipo == Tipo.TRIAGEM:
-                await self.triar(FichaDoente.de_dict(dados))  
-            elif tipo == Tipo.RETRIAGEM:
+            perf, tipo, dados = ler(msg)
+            if perf == Perf.REQUEST and tipo == Tipo.TRIAGEM:
+                await self.triar(FichaDoente.de_dict(dados))
+            elif perf == Perf.REQUEST and tipo == Tipo.RETRIAGEM:
                 await self.retriar(FichaDoente.de_dict(dados))
             elif tipo != Tipo.CONTINGENCIA:
-                registar("triagem", "por_implementar", detalhe=tipo.value)
+                registar("triagem", "nao_compreendida", detalhe=f"{perf.value}/{tipo.value}")
 
         async def triar(self, f: FichaDoente):
             await config.esperar(config.T_TRIAGEM)
