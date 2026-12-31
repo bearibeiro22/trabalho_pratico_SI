@@ -7,7 +7,8 @@ import time
 
 from common.modelos import Especialidade, Exame
 
-SERVIDOR = "localhost"
+SERVIDOR = "HP" # é o que usamos com conexão com o openfire
+# SERVIDOR = "localhost" # é o que usamos sem conexão com o openfire
 PASSWORD = "su-password"  # só serve para o servidor local da simulação
 
 

@@ -24,6 +24,13 @@ python -m pytest
 
 Linhas `por_implementar` no output indicam mensagens que ainda ninguém trata.
 
+### Servidor XMPP
+
+O servidor é escolhido na variável `SERVIDOR`, em `common/config.py`:
+
+- **Com o Openfire:** pôr o domínio XMPP do Openfire desse computador, em minúsculas. O Openfire tem de estar aberto e permitir o registo automático de contas.
+- **Sem o Openfire:** pôr `"localhost"`. É usado o servidor incluído no SPADE, que arranca sozinho. O Openfire tem de estar fechado, porque ambos usam a porta 5222.
+
 ## Divisão do trabalho
 
 As tarefas estão marcadas no código como `TODO A1`, `TODO B1`, etc. O peso é uma estimativa relativa do tempo (1 = curta, 3 = longa).
