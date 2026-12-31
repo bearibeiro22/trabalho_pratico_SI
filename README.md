@@ -8,8 +8,6 @@ Este esqueleto já corre do princípio ao fim: os doentes chegam, são triados, 
 
 ## Instalar e correr
 
-Python 3.11 a 3.14. O servidor XMPP vem com o SPADE e arranca sozinho.
-
 ```
 python -m venv .venv
 .venv\Scripts\activate            # Windows
