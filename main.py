@@ -64,4 +64,4 @@ if __name__ == "__main__":
     p.add_argument("--semente", type=int, default=1)
     p.add_argument("--sem-contingencia", action="store_true")
     argumentos = p.parse_args()
-    spade.run(main(argumentos), embedded_xmpp_server=(config.SERVIDOR == "localhost"))
+    spade.run(main(argumentos))

@@ -36,7 +36,7 @@ class AgenteExames(Agent):
             if not msg:
                 return
             perf, tipo, dados = ler(msg)
-            if tipo == Tipo.AVARIA:
+            if perf == Perf.INFORM and tipo == Tipo.AVARIA:
                 ag = self.agent
                 exame = Exame(dados["exame"])
                 ag.avariadas.add(exame)
@@ -54,7 +54,7 @@ class AgenteExames(Agent):
                 pedido = {**dados, "medico": medico, "hora": config.agora()}
                 self.agent.filas[exame].append(pedido)
                 self.agent.iniciar_proximo(exame)
-            elif tipo == Tipo.ATUALIZAR_PRIORIDADE:
+            elif perf == Perf.INFORM and tipo == Tipo.ATUALIZAR_PRIORIDADE:
                 for fila in self.agent.filas.values():
                     for pedido in fila:
                         if pedido["doente"] == dados["doente"]:

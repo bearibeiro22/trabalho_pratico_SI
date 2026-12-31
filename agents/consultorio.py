@@ -60,19 +60,19 @@ class AgenteConsultorio(Agent):
                 return
             perf, tipo, dados = ler(msg)
             ag = self.agent
-            if tipo == Tipo.ENTRADA_FILA:
+            if perf == Perf.REQUEST and tipo == Tipo.ENTRADA_FILA:
                 ag.fila.append(FichaDoente.de_dict(dados))
                 ag.chamar_proximo()
-            elif tipo == Tipo.ATUALIZAR_PRIORIDADE:
+            elif perf == Perf.REQUEST and tipo == Tipo.ATUALIZAR_PRIORIDADE:
                 for f in ag.fila + list(ag.em_exame.values()):
                     if f.id == dados["doente"]:
                         f.cor = Cor(dados["cor"])
                         registar(ag.nome, "prioridade_atualizada", f.id, f.cor.name)
                         await self.send(criar(config.EXAMES, Perf.INFORM, Tipo.ATUALIZAR_PRIORIDADE, dados, f.id))
-            elif tipo == Tipo.DESISTENCIA:
+            elif perf == Perf.CANCEL and tipo == Tipo.DESISTENCIA:
                 ag.fila = [f for f in ag.fila if f.id != dados["doente"]]
                 registar(ag.nome, "desistencia_removida", dados["doente"])
-            elif tipo == Tipo.FALTA_MEDICO:
+            elif perf == Perf.INFORM and tipo == Tipo.FALTA_MEDICO:
                 ag.medicos -= 1
                 registar(ag.nome, "falta_medico", detalhe=f"medicos={ag.medicos}")
                 ag.add_behaviour(ag.Regressar(dados["duracao"]))

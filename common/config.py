@@ -3,12 +3,13 @@
 """Todos os tempos do projeto estão em minutos simulados, por isso nunca usar asyncio.sleep diretamente; usar 'await esperar(minutos)' """
 
 import asyncio
+import os
+import socket
 import time
 
 from common.modelos import Especialidade, Exame
 
-SERVIDOR = "HP" # é o que usamos com conexão com o openfire
-# SERVIDOR = "localhost" # é o que usamos sem conexão com o openfire
+SERVIDOR = os.environ.get("SU_SERVIDOR", socket.gethostname())
 PASSWORD = "su-password"  # só serve para o servidor local da simulação
 
 
