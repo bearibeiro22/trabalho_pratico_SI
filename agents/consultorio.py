@@ -1,8 +1,6 @@
 """ Responsável: PESSOA B
 
 Já faz: fila por (cor, hora de chegada), consulta, pedido de exame, alta.
-TODO B5: responder ao CFP/CEDER_MEDICO do Gestor com PROPOSE ou REFUSE,
-         e ceder/receber o médico após ACCEPT.
 """
 
 from spade.agent import Agent
@@ -89,6 +87,27 @@ class AgenteConsultorio(Agent):
                 ag.medicos -= 1
                 registar(ag.nome, "falta_medico", detalhe=f"medicos={ag.medicos}")
                 ag.add_behaviour(ag.Regressar(dados["duracao"]))
+            elif perf == Perf.CFP and tipo == Tipo.CEDER_MEDICO:
+                urgente = any(f.cor <= Cor.LARANJA for f in ag.fila)
+                if ag.medicos < 1 or urgente or (ag.medicos == 1 and ag.fila):
+                    await self.send(criar(config.GESTOR, Perf.REFUSE, Tipo.CEDER_MEDICO, dados, msg.thread))
+                else:
+                    proposta = {"custo": len(ag.fila) + ag.ocupados}
+                    await self.send(criar(config.GESTOR, Perf.PROPOSE, Tipo.CEDER_MEDICO, proposta, msg.thread))
+            elif perf == Perf.ACCEPT and tipo == Tipo.CEDER_MEDICO:
+                ag.medicos -= 1
+                registar(ag.nome, "cede_medico", detalhe=f"para={dados['para']}")
+                ag.add_behaviour(ag.Ceder(dados))
+            elif perf == Perf.REJECT and tipo == Tipo.CEDER_MEDICO:
+                pass
+            elif perf == Perf.INFORM and tipo == Tipo.CEDER_MEDICO:
+                ag.medicos += 1
+                if dados.get("devolvido"):
+                    registar(ag.nome, "medico_devolvido", detalhe=f"medicos={ag.medicos}")
+                else:
+                    registar(ag.nome, "recebe_medico", detalhe=f"medicos={ag.medicos}")
+                    ag.add_behaviour(ag.Devolver(str(msg.sender.bare), dados["duracao"]))
+                ag.chamar_proximo()
             elif tipo == Tipo.EXAME and perf == Perf.INFORM:
                 f = ag.em_exame.pop(dados["doente"])
                 f.exames_feitos.append(Exame(dados["exame"]))
@@ -161,6 +180,30 @@ class AgenteConsultorio(Agent):
             registar(ag.nome, "medico_regressou", detalhe=f"medicos={ag.medicos}")
             ag.chamar_proximo()
 
+    class Ceder(OneShotBehaviour):
+        def __init__(self, dados: dict):
+            super().__init__()
+            self.dados = dados
+
+        async def run(self):
+            ag = self.agent
+            while ag.ocupados > max(ag.medicos, 0):
+                await config.esperar(1)
+            destino = config.jid(self.dados["para"])
+            await self.send(criar(destino, Perf.INFORM, Tipo.CEDER_MEDICO, self.dados))
+
+    class Devolver(OneShotBehaviour):
+        def __init__(self, origem: str, duracao: float):
+            super().__init__()
+            self.origem, self.duracao = origem, duracao
+
+        async def run(self):
+            await config.esperar(self.duracao)
+            ag = self.agent
+            ag.medicos -= 1
+            while ag.ocupados > max(ag.medicos, 0):
+                await config.esperar(1)
+            await self.send(criar(self.origem, Perf.INFORM, Tipo.CEDER_MEDICO, {"devolvido": True}))
     class EnviarEstado(PeriodicBehaviour):
         async def run(self):
             ag = self.agent
