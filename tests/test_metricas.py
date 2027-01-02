@@ -21,8 +21,8 @@ EVENTOS = [
     evento(30, "exames", "exame_inicio", "d1", "raio_x"),
     evento(40, "triagem", "retriado", "d4", "VERDE > LARANJA LA004"),
     evento(50, "exames", "exame_fim", "d1", "raio_x"),
-    evento(50, "ortopedia", "falta_medico", "", "medicos=0"),
-    evento(70, "ortopedia", "medico_regressou", "", "medicos=1"),
+    evento(50, "ortopedia", "falta_medico", "", "medicos=1"),
+    evento(70, "ortopedia", "medico_regressou", "", "medicos=2"),
     evento(80, "ortopedia", "chamada", "d2", "AMARELO"),
     evento(90, "ortopedia", "consulta_fim", "d2"),
     evento(90, "ortopedia", "chamada", "d4", "LARANJA"),
@@ -47,6 +47,6 @@ def test_metricas_por_cor():
 
 def test_ocupacao():
     o = ocupacao(EVENTOS)
-    assert o["ortopedia"] == pytest.approx(100 * 30 / 80)  # 100 min menos 20 sem médico
+    assert o["ortopedia"] == pytest.approx(100 * 30 / 180)  
     assert o["raio_x"] == pytest.approx(20)
     assert o["tac"] == 0

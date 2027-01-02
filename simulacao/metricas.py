@@ -96,7 +96,7 @@ def tempo_de_medicos(eventos: list[dict], consultorio: str) -> float:
     """Minutos de médico disponíveis, a contar com faltas e reforços (eventos "medicos=N")."""
     instante = min(e["minuto"] for e in eventos if e["evento"] == "chegada")
     fim = instante + duracao(eventos)
-    medicos, total = 1, 0
+    medicos, total = 2, 0
     for e in eventos:
         if e["agente"] == consultorio and e["detalhe"].startswith("medicos="):
             agora = min(max(e["minuto"], instante), fim)

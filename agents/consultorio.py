@@ -96,7 +96,7 @@ class AgenteConsultorio(Agent):
                     await self.send(criar(config.GESTOR, Perf.PROPOSE, Tipo.CEDER_MEDICO, proposta, msg.thread))
             elif perf == Perf.ACCEPT and tipo == Tipo.CEDER_MEDICO:
                 ag.medicos -= 1
-                registar(ag.nome, "cede_medico", detalhe=f"para={dados['para']}")
+                registar(ag.nome, "cede_medico", detalhe=f"medicos={ag.medicos}")
                 ag.add_behaviour(ag.Ceder(dados))
             elif perf == Perf.REJECT and tipo == Tipo.CEDER_MEDICO:
                 pass
@@ -201,6 +201,7 @@ class AgenteConsultorio(Agent):
             await config.esperar(self.duracao)
             ag = self.agent
             ag.medicos -= 1
+            registar(ag.nome, "devolve_medico", detalhe=f"medicos={ag.medicos}")
             while ag.ocupados > max(ag.medicos, 0):
                 await config.esperar(1)
             await self.send(criar(self.origem, Perf.INFORM, Tipo.CEDER_MEDICO, {"devolvido": True}))

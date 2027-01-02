@@ -43,9 +43,9 @@ def test_saturacao_sem_medicos():
 
 
 def test_contingencia_liga_e_desliga_em_limiares_diferentes():
-    assert not deve_haver_contingencia(2, contingencia_ligada=False)
-    assert deve_haver_contingencia(3, contingencia_ligada=False)
-    assert deve_haver_contingencia(2, contingencia_ligada=True)
+    assert not deve_haver_contingencia(1.5, contingencia_ligada=False)
+    assert deve_haver_contingencia(2, contingencia_ligada=False)
+    assert deve_haver_contingencia(1.5, contingencia_ligada=True)
     assert not deve_haver_contingencia(1, contingencia_ligada=True)
 
 
