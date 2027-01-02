@@ -34,7 +34,7 @@ class AgenteConsultorio(Agent):
     def __init__(self, especialidade: Especialidade):
         super().__init__(config.CONSULTORIOS[especialidade], config.PASSWORD)
         self.nome = especialidade.value
-        self.medicos = 1
+        self.medicos = 2
         self.ocupados = 0
         self.fila: list[FichaDoente] = []
         self.em_exame: dict[str, FichaDoente] = {}
